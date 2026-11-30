@@ -13,6 +13,8 @@ const (
 
 var (
 	ErrServiceUnitNotFound = errors.New("data not found")
+	ErrServiceTooManyRequests = errors.New("too many requests")
+	ErrServiceCacheFailure = errors.New("cache record failed")
 )
 
 type (
@@ -80,15 +82,25 @@ func (s *MainService) GetUnit(unitId string) (UnitData, error) {
 	}
 	ctx := context.TODO()
 	providerData, err := s.externalProvider.RequestData(ctx, unitId) // add timeout and shit
-	if err != nil {
-		// TODO: handle error types
-		// add retry-after branch
+	switch err {
+	case nil:
+		// pass
+	case ErrProviderRequestCanceled:
+		// pass (log in externalProvider)
+	case ErrProviderInvalidResponse:
+		// pass (log in externalProvider)
+	case ErrProviderUnitNotFound:
+		log.Printf("unit %s not found on provider side", unitId)
 		return UnitData{}, ErrServiceUnitNotFound
+	case ErrProviderTooManyRequests:
+		return UnitData{}, ErrServiceTooManyRequests // TODO: add retry and delay startegy
+	default:
+		log.Println(err)
+		return UnitData{}, err
 	}
-
 	if ok := s.cacheService.Set(providerData.Unit, providerData); !ok {
-		// TODO: log error here
-		// do not return error from here, data is still present
+		log.Println("Failed to store unit data in cache")
+		return UnitData{}, ErrServiceCacheFailure
 	}
 
 	s.servedFromProvider++

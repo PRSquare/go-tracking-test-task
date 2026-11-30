@@ -50,7 +50,7 @@ type (
 
 func main() {
 	cacheService := NewCacheService()
-	externalProviderService := NewExternalProviderService("localhost:3001", time.Second/20)
+	externalProviderService := NewExternalProviderService("http://localhost:3001/units", time.Second/20)
 	service := NewMainService(cacheService, externalProviderService)
 	handler := NewRequestHandler(service)
 	ServeHttp(handler, 3000)

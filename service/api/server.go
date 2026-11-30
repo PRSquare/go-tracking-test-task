@@ -120,6 +120,9 @@ func (h *RequestHandler) GetUnit(w http.ResponseWriter, req *http.Request) {
 	case ErrServiceUnitNotFound:
 		http.Error(w, "not found", http.StatusNotFound)
 		return
+	case ErrServiceTooManyRequests:
+		http.Error(w, "not found", http.StatusTooManyRequests)
+		return
 	default:
 		log.Println(err)
 		http.Error(w, "internal service error", http.StatusInternalServerError)

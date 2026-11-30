@@ -28,9 +28,14 @@ type (
 	}
 )
 
-func NewExternalProviderService(url string, rateLimit time.Duration) *ExternalProviderService {
+func NewExternalProviderService(urlStr string, rateLimit time.Duration) *ExternalProviderService {
+	urlObj, err := url.ParseRequestURI(urlStr)
+	if err != nil {
+		log.Panic(err)
+	}
+
 	return &ExternalProviderService{
-		Url:           url,
+		Url:           urlObj.String(),
 		client:        http.DefaultClient,
 		throttler:     time.Tick(rateLimit),
 		totalRequests: 0,
@@ -45,7 +50,11 @@ func (s *ExternalProviderService) RequestData(ctx context.Context, unitId string
 	case <-s.throttler:
 	}
 
-	fullUrl := s.Url + "/" + unitId
+	fullUrl, err := url.JoinPath(s.Url, unitId)
+	if err != nil {
+		return ProviderResponse{}, err
+	}
+	
 	s.totalRequests++
 	req, err := http.NewRequestWithContext(ctx, "GET", fullUrl, nil)
 	if err != nil {
@@ -62,13 +71,14 @@ func (s *ExternalProviderService) RequestData(ctx context.Context, unitId string
 	case 200:
 		var data ProviderResponse
 		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			log.Println(err)
 			return ProviderResponse{}, ErrProviderInvalidResponse
 		}
 		return data, nil
 	case 404:
 		return ProviderResponse{}, ErrProviderUnitNotFound
 	case 429:
-		return ProviderResponse{}, ErrProviderTooManyRequests
+		return ProviderResponse{}, ErrProviderTooManyRequests // TODO: add delay
 	default:
 		log.Printf("unit data request failed with: %s\n", resp.Status)
 		return ProviderResponse{}, ErrProviderUnknownError

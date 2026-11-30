@@ -67,17 +67,23 @@ func ServeHttp(port int) {
 }
 
 func serveUnitData(w http.ResponseWriter, req *http.Request) {
+	reqId := time.Now().UnixMilli()
+	log.Printf("%d > new request\n", reqId)
 	unitId := req.PathValue("unit_id")
 	if unitId == "" {
+		log.Printf("%d > empty unit id request\n", reqId)
 		http.Error(w, "not found", http.StatusNotFound)
 	}
+	log.Printf("%d > request for unit %s\n", reqId, unitId)
 
 	if rand.Intn(100) < tooManyRequestsProb {
+		log.Printf("%d > too many requests response\n", reqId)
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}
 
 	if rand.Intn(100) < hangProb {
+		log.Printf("%d > hang\n", reqId)
 		timer := time.NewTimer(hangTimeout)
 		defer timer.Stop()
 
@@ -88,24 +94,27 @@ func serveUnitData(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 
+	log.Printf("%d > generating unit\n", reqId)
 	unit, err := getRandUnit(unitId)
 	switch err {
 	case nil:
 		// pass
 	case ErrInvalidUnitId:
+		log.Printf("%d > invalid unit id\n", reqId)
 		http.Error(w, "invalid unit id", http.StatusBadRequest)
 		return
 	case ErrUnitNotFound:
+		log.Printf("%d > unit not found\n", reqId)
 		http.Error(w, "unit not found", http.StatusNotFound)
 		return
 	default:
-		log.Println(err)
+		log.Printf("%d > %s\n", reqId, err)
 		http.Error(w, "internal service error", http.StatusInternalServerError)
 		return
 	}
 
 	if err := json.NewEncoder(w).Encode(unit); err != nil {
-		log.Println(err)
+		log.Printf("%d > %s\n", reqId, err)
 		http.Error(w, "internal service error", http.StatusInternalServerError)
 	}
 
